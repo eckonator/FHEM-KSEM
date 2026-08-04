@@ -73,9 +73,9 @@ cp -r www/ksem /opt/fhem/www/
 ### Device anlegen
 
 ```
-define KSEM_Smartmeter KSEM 192.168.178.77
+define KSEM_Smartmeter KSEM 192.168.178.XXX
 # oder mit explizitem Port:
-define KSEM_Smartmeter KSEM 192.168.178.77 502
+define KSEM_Smartmeter KSEM 192.168.178.XXX 502
 ```
 
 Kein Passwort, kein weiterer Schritt nötig – das Modul beginnt sofort mit dem Polling.
@@ -130,7 +130,7 @@ attr KSEM_Smartmeter interval 60
 ## Beispiel-Konfiguration
 
 ```perl
-define KSEM_Smartmeter KSEM 192.168.178.77
+define KSEM_Smartmeter KSEM 192.168.178.XXX
 
 attr KSEM_Smartmeter alias Kostal Smartmeter
 attr KSEM_Smartmeter interval 60
