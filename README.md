@@ -30,8 +30,10 @@ FHEM-Modul für den **Kostal Smart Energy Meter (KSEM)** – liest Netzbezug und
 Das Modul verbindet sich direkt per **Modbus TCP (Port 502)** mit dem KSEM im Heimnetz. Kein Cloud-Account, kein Login, keine Session – Modbus-Holding-Register werden bei jedem Poll-Intervall roh gelesen und in Readings umgewandelt:
 
 ```
-Modbus-TCP-Verbindung öffnen → Register 0-3 (Leistung) + 512-519 (Energie) lesen → decodieren → Readings schreiben → Verbindung schließen
+Modbus-TCP-Verbindung öffnen → Register 0-3 (Leistung) + 512-519 (Energie) + 40/80/120 (Phasen L1-L3) lesen → decodieren → Readings schreiben → Verbindung schließen
 ```
+
+Optional (per Attribut zuschaltbar, siehe [Attribute](#attribute)) werden zusätzlich die Register für **Plenticore-Wechselrichter/Batterie** und **Enector-Wallbox** gelesen – diese hängen laut Registerkarte am selben Modbus-TCP-Endpunkt wie der Zähler selbst (der KSEM reicht sie als Teil des lokalen Kostal-Energiesystems durch), es ist also keine zweite Verbindung/IP nötig.
 
 Zusätzlich merkt sich das Modul **einmal pro Kalendermonat** (beim Monatswechsel) den aktuellen Zählerstand als `*_MonthEnd`-Reading. Damit entsteht in DbLog automatisch eine kompakte Monats-Zeitreihe – die Webapp bildet daraus per Differenzbildung die Monatswerte, genau wie früher die Spalte "Verbrauch" in der Excel aus der Spalte "Zählerstand" berechnet wurde.
 
@@ -96,6 +98,8 @@ attr KSEM_Smartmeter interval 60
 | `timeout` | `3` | Modbus-Socket-Timeout in Sekunden |
 | `disable` | `0` | `1` = alle Abfragen deaktivieren |
 | `disabledForIntervals` | – | Abfragen in Zeitbereichen deaktivieren, z.B. `23:00-06:00` |
+| `enablePlenticore` | `0` | `1` = zusätzlich Plenticore-Wechselrichter/Batterie-Register lesen. **Nur aktivieren, wenn tatsächlich ein Plenticore im lokalen Kostal-System hängt** – sonst läuft bei jedem Poll-Zyklus ein Modbus-Read ins Leere (Timeout/Exception, wird zwar geloggt und übersprungen, kostet aber unnötig Zeit). |
+| `enableEnector` | `0` | `1` = zusätzlich Enector-Wallbox-Register lesen. Gleicher Hinweis wie bei `enablePlenticore` – nur mit tatsächlich vorhandener Wallbox aktivieren. |
 | `stateFormat` | – | Freie Formatierung des STATE-Wertes (FHEM-Standard) |
 | `event-on-change-reading` | – | Nur bei Wertänderung Events erzeugen |
 
@@ -121,9 +125,43 @@ attr KSEM_Smartmeter interval 60
 | `Energy_Import_MonthEnd` | kWh | Zählerstand-Snapshot bei Monatswechsel (Bezug) |
 | `Energy_Export_MonthEnd` | kWh | Zählerstand-Snapshot bei Monatswechsel (Einspeisung) |
 | `MonthAnchor_YM` | – | Intern: Jahr-Monat des letzten Snapshots (nicht für Auswertung verwenden) |
+| `Power_Import_L1` / `_L2` / `_L3` | W | Netzbezug je Phase |
+| `Power_Export_L1` / `_L2` / `_L3` | W | Netzeinspeisung je Phase |
+| `Current_L1` / `_L2` / `_L3` | A | Strom je Phase |
+| `Voltage_L1` / `_L2` / `_L3` | V | Spannung je Phase |
 | `lastUpdate` | – | Zeitstempel des letzten erfolgreichen Abrufs |
 
 > Die `*_MonthEnd`-Readings entstehen erst ab dem ersten Monatswechsel **nach** Inbetriebnahme des Moduls – kein Backfill vergangener Monate.
+
+### Nur bei `enablePlenticore = 1`
+
+| Reading | Einheit | Beschreibung |
+|---|---|---|
+| `Plenticore_GridPowerTotal` | W | Netzleistung gesamt |
+| `Plenticore_InverterPowerAC` | W | Wechselrichter-Ausgangsleistung (AC) |
+| `Plenticore_PVPowerDC` | W | PV-Leistung (DC) |
+| `Plenticore_HomeConsumption` | W | Hausverbrauch gesamt |
+| `Plenticore_BatteryPower` | W | Batterie Lade-/Entladeleistung (Vorzeichen ungeprüft, siehe Hinweis unten) |
+| `Plenticore_BatterySoC` | % | Batterie-Ladezustand |
+| `Plenticore_HomeConsumptionFromPV` | W | Hausverbrauch aus PV |
+| `Plenticore_HomeConsumptionFromBattery` | W | Hausverbrauch aus Batterie |
+| `Plenticore_HomeConsumptionFromGrid` | W | Hausverbrauch aus Netz |
+| `Plenticore_ActiveChargeMode` | – | Aktiver Lademodus (Rohwert, Bedeutung nicht dokumentiert) |
+| `Plenticore_WallboxChargePowerTotal` / `_PV` / `_Battery` / `_Grid` | W | Summierte Wallbox-Ladeleistung, aufgeschlüsselt nach Quelle |
+| `Plenticore_InverterControlValue` | W | Summe Wechselrichter-Steuerwerte |
+| `Plenticore_CurtailmentActive` | – | Abregelung aktiv (0/1) |
+
+> Diese Register sind nicht offiziell von Kostal dokumentiert, sondern aus der HA-Integration übernommen und ungetestet – insbesondere Vorzeichen/Skalierung bei `Plenticore_BatteryPower` bitte gegen ein echtes Gerät verifizieren. Für ausführlichere Wechselrichter-Readings gibt es außerdem das dedizierte [73_Plenticore.pm](https://github.com/eckonator/FHEM-Plenticore).
+
+### Nur bei `enableEnector = 1`
+
+| Reading | Einheit | Beschreibung |
+|---|---|---|
+| `Enector_Status` | – | Ladestatus als Zahl (0-7) |
+| `Enector_Status_Text` | – | Ladestatus als Text (`Unbekannt`, `Offline`, `Verbunden`, `Pausiert`, `Probing`, `Ladend`, `Kommunikationsfehler`, `Service Mode`) |
+| `Enector_Current_L1` | A | Ladestrom Phase L1 |
+| `Enector_ChargePower` | W | Aktuelle Ladeleistung |
+| `Enector_ChargedEnergy` | Wh | Geladene Energie (kumuliert) |
 
 ---
 
@@ -199,8 +237,22 @@ Registerkarte identisch zur Home-Assistant-Integration [ha-kostal-smartmeter](ht
 |---|---|---|---|---|---|
 | 0 | Active Power+ | 1-0:1.4.0 | uint32 | 0.1 | W (Bezug aktuell) |
 | 2 | Active Power- | 1-0:2.4.0 | uint32 | 0.1 | W (Einspeisung aktuell) |
+| 40/80/120 | Active Power+ (L1/L2/L3) | 1-0:21/41/61.4.0 | uint32 | 0.1 | W je Phase |
+| 42/82/122 | Active Power- (L1/L2/L3) | 1-0:22/42/62.4.0 | uint32 | 0.1 | W je Phase |
+| 60/100/140 | Current (L1/L2/L3) | 1-0:31/51/71.4.0 | uint32 | 0.001 | A je Phase |
+| 62/102/142 | Voltage (L1/L2/L3) | 1-0:32/52/72.4.0 | uint32 | 0.001 | V je Phase |
 | 512 | Active energy+ | 1-0:1.8.0 | uint64 | 0.1 | Wh (Bezug gesamt) |
 | 516 | Active energy- | 1-0:2.8.0 | uint64 | 0.1 | Wh (Einspeisung gesamt) |
+
+Optional, nur mit `enablePlenticore=1` bzw. `enableEnector=1` (Details siehe [Readings](#readings)):
+
+| Register | Name | Typ | Scale | Einheit |
+|---|---|---|---|---|
+| 40972-41012 | Plenticore-Block (Netz/Wechselrichter/PV/Batterie/Wallbox, sparse) | int32/uint32/uint16 | meist 1 | W / % |
+| 49206 | Enector_status | uint64 | 1 | Enum |
+| 49218 | Enector_L1 | uint32 | 0.001 | A |
+| 49246 | Enector_Ladeleistung | uint64 | 0.001 | W |
+| 49254 | Enector_geladene_Energie | uint64 | 0.001 | Wh |
 
 Modbus-TCP-Request (Function Code `0x03`, Read Holding Registers), reines Perl-Core ohne Zusatzpakete:
 
@@ -220,6 +272,9 @@ Modbus-TCP-Slave im KSEM ist nicht aktiviert. Web-UI → Einstellungen → Modbu
 
 **Werte wirken unplausibel im Vergleich zur Excel/Netzbetreiber-Abrechnung:**
 Der KSEM misst am selben Netzanschlusspunkt, hat aber einen eigenen Zähler-Startpunkt (anderes Inbetriebnahmedatum als der Netzbetreiber-Zähler). Absolutwerte weichen daher ab – für die Monatsauswertung zählen nur die **Differenzen**, nicht die absoluten Zählerstände.
+
+**Log zeigt wiederholt `Modbus read failed (Plenticore, ...)` oder `Modbus read failed (Enector, ...)`:**
+Das Attribut `enablePlenticore` bzw. `enableEnector` ist gesetzt, aber im lokalen Kostal-System hängt kein entsprechendes Gerät – der Read läuft bei jedem Poll-Zyklus in einen Timeout/eine Modbus-Exception. Attribut wieder auf `0` setzen (oder löschen), dann entfällt der Read komplett. Die restlichen Readings (Zähler, Phasen) sind davon nicht betroffen.
 
 ---
 
