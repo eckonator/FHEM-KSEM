@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Strom | Jahresübersicht</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep:      #020609;
+    --bg-card:      rgba(4, 16, 32, 0.82);
+    --solar:        #f5c400;
+    --grid-in:      #ffa820;   /* Bezug */
+    --grid-in-dim:  rgba(255, 168, 32, 0.13);
+    --grid-out:     #8cb4d4;   /* Einspeisung */
+    --grid-out-dim: rgba(140, 180, 212, 0.13);
+    --whirlpool:    #e87ba4;   /* Whirlpool */
+    --whirlpool-dim:rgba(232, 123, 164, 0.13);
+    --danger:       #ff4455;
+    --text-1:       #e6f0fa;
+    --text-2:       rgba(230, 240, 250, 0.50);
+    --text-3:       rgba(230, 240, 250, 0.22);
+    --border:       rgba(245, 196, 0, 0.12);
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { height:100%; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg-deep); color:var(--text-1); min-height:100vh; overflow-x:hidden; }
+
+  .scene { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
+  .scene-gradient {
+    position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% -5%,  rgba(255,168,32,.08) 0%, transparent 58%),
+      radial-gradient(ellipse 40% 30% at 15% 20%,  rgba(140,180,212,.05) 0%, transparent 48%),
+      radial-gradient(ellipse 35% 28% at 85% 70%,  rgba(232,123,164,.04) 0%, transparent 44%),
+      linear-gradient(175deg, #020609 0%, #05101e 55%, #030810 100%);
+  }
+
+  .app { position:relative; z-index:1; max-width:920px; margin:0 auto; padding:28px 18px 56px; min-height:100vh; }
+
+  .header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:24px; }
+  .brand-name { font-family:'Cormorant Garamond',serif; font-size:28px; font-weight:300; letter-spacing:.16em; text-transform:uppercase; color:var(--text-1); line-height:1; }
+  .brand-tag  { font-size:9px; font-weight:500; letter-spacing:.32em; text-transform:uppercase; color:var(--solar); margin-top:5px; opacity:.82; }
+  .hdr-actions { display:flex; gap:8px; padding-top:4px; }
+  .icon-btn {
+    width:38px; height:38px; border-radius:50%;
+    background:rgba(245,196,0,.07); border:1px solid var(--border);
+    color:var(--text-2); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:15px; backdrop-filter:blur(14px); transition:all .22s;
+  }
+  .icon-btn:hover, .icon-btn.active { background:rgba(245,196,0,.16); border-color:rgba(245,196,0,.45); color:var(--solar); }
+
+  .settings-panel { overflow:hidden; max-height:0; transition:max-height .38s ease, margin .38s ease; margin-bottom:0; }
+  .settings-panel.open { max-height:420px; margin-bottom:20px; }
+  .settings-inner { background:var(--bg-card); border:1px solid var(--border); border-radius:18px; padding:18px 20px; backdrop-filter:blur(24px); display:flex; flex-direction:column; gap:10px; }
+  .field-label { font-size:9px; font-weight:600; letter-spacing:.28em; text-transform:uppercase; color:var(--solar); display:block; margin-bottom:5px; }
+  .field-input {
+    width:100%; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.08);
+    border-radius:10px; padding:10px 13px; color:var(--text-1);
+    font-family:'DM Sans',sans-serif; font-size:13px; outline:none; transition:border-color .2s;
+  }
+  .field-input:focus { border-color:rgba(245,196,0,.52); }
+  .btn {
+    border:none; border-radius:10px; padding:10px 16px; font-family:'DM Sans',sans-serif;
+    font-size:12px; font-weight:600; letter-spacing:.1em; text-transform:uppercase;
+    cursor:pointer; transition:all .2s;
+  }
+  .btn-primary { background:var(--solar); color:#1a1300; }
+  .btn-primary:hover { filter:brightness(1.1); }
+  .btn-ghost { background:rgba(255,255,255,.06); color:var(--text-1); border:1px solid rgba(255,255,255,.1); }
+  .btn-ghost:hover { background:rgba(255,255,255,.1); }
+
+  .status-row { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-bottom:22px; }
+  .status-chip {
+    display:inline-flex; align-items:center; gap:7px; padding:6px 13px 6px 10px;
+    border-radius:100px; font-size:10.5px; font-weight:500; letter-spacing:.07em;
+    text-transform:uppercase; border:1px solid transparent;
+  }
+  .chip-in  { background:var(--grid-in-dim);  border-color:rgba(255,168,32,.32);  color:var(--grid-in); }
+  .chip-out { background:var(--grid-out-dim); border-color:rgba(140,180,212,.32); color:var(--grid-out); }
+  .chip-err { background:rgba(255,68,85,.1); border-color:rgba(255,68,85,.28); color:var(--danger); }
+  .status-dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+
+  .grid { display:grid; grid-template-columns:1fr; gap:16px; margin-bottom:24px; }
+  @media (min-width: 720px) { .grid { grid-template-columns:1fr 1fr; } }
+
+  .chart-card {
+    background:var(--bg-card); border:1px solid var(--border); border-radius:18px;
+    padding:18px 18px 12px; backdrop-filter:blur(24px);
+  }
+  .chart-card-title {
+    font-size:10px; font-weight:600; letter-spacing:.24em; text-transform:uppercase;
+    color:var(--text-2); margin-bottom:12px; display:flex; align-items:center; gap:8px;
+  }
+  .chart-card-title .dot { width:8px; height:8px; border-radius:50%; }
+  .chart-wrap { height:220px; position:relative; }
+  .chart-loading {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:11px; color:var(--text-3); letter-spacing:.1em; text-transform:uppercase;
+  }
+  .chart-loading.hidden { display:none; }
+
+  .table-card {
+    background:var(--bg-card); border:1px solid var(--border); border-radius:18px;
+    padding:18px 18px; backdrop-filter:blur(24px); margin-bottom:24px;
+  }
+  .table-card-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+  .table-card-title { font-size:10px; font-weight:600; letter-spacing:.24em; text-transform:uppercase; color:var(--text-2); }
+  table.data-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.data-table th, table.data-table td {
+    text-align:right; padding:7px 10px; border-bottom:1px solid rgba(255,255,255,.06);
+    font-variant-numeric:tabular-nums;
+  }
+  table.data-table th:first-child, table.data-table td:first-child,
+  table.data-table th:nth-child(2), table.data-table td:nth-child(2) { text-align:left; }
+  table.data-table th { color:var(--text-2); font-weight:600; font-size:10px; letter-spacing:.08em; text-transform:uppercase; }
+  table.data-table td { color:var(--text-1); }
+  .table-scroll { max-height:360px; overflow-y:auto; }
+  .col-in  { color:var(--grid-in); }
+  .col-out { color:var(--grid-out); }
+  .col-wp  { color:var(--whirlpool); }
+
+  .footnote { font-size:11px; color:var(--text-3); text-align:center; margin-top:8px; line-height:1.6; }
+  .footnote a { color:var(--text-2); }
+</style>
+</head>
+<body>
+
+<div class="scene"><div class="scene-gradient"></div></div>
+
+<div class="app">
+  <div class="header">
+    <div>
+      <div class="brand-name">Strom</div>
+      <div class="brand-tag">Jahresübersicht</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="icon-btn" id="refreshBtn" onclick="loadAll()" title="Aktualisieren">&#10227;</button>
+      <button class="icon-btn" id="settingsBtn" onclick="toggleSettings()" title="Einstellungen">&#9881;</button>
+    </div>
+  </div>
+
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-inner">
+      <div>
+        <label class="field-label">FHEM-URL</label>
+        <input class="field-input" id="fhemUrlInput" placeholder="/fhem">
+      </div>
+      <div>
+        <label class="field-label">DbLog-Device</label>
+        <input class="field-input" id="dblogInput" placeholder="DBLOG">
+      </div>
+      <div>
+        <label class="field-label">KSEM-Device (Bezug/Einspeisung)</label>
+        <input class="field-input" id="ksemInput" placeholder="KSEM_Smartmeter">
+      </div>
+      <div>
+        <label class="field-label">Whirlpool-Device</label>
+        <input class="field-input" id="wpDeviceInput" placeholder="Whirlpool_Zaehler">
+      </div>
+      <div>
+        <label class="field-label">Whirlpool-Reading</label>
+        <input class="field-input" id="wpReadingInput" placeholder="Zaehlerstand">
+      </div>
+      <div>
+        <label class="field-label">Daten seit</label>
+        <input class="field-input" id="sinceInput" placeholder="2020-01-01">
+      </div>
+      <button class="btn btn-primary" onclick="saveSettings(); loadAll();">Speichern &amp; Laden</button>
+    </div>
+  </div>
+
+  <div class="status-row" id="statusRow">
+    <span class="status-chip chip-in"><span class="status-dot" style="background:var(--grid-in)"></span>Bezug –</span>
+    <span class="status-chip chip-out"><span class="status-dot" style="background:var(--grid-out)"></span>Einspeisung –</span>
+  </div>
+
+  <div class="grid">
+    <div class="chart-card">
+      <div class="chart-card-title"><span class="dot" style="background:var(--grid-in)"></span>Bezug pro Monat (kWh)</div>
+      <div class="chart-wrap">
+        <div class="chart-loading" id="loadIn">Lade …</div>
+        <canvas id="chartIn"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span class="dot" style="background:var(--grid-out)"></span>Einspeisung pro Monat (kWh)</div>
+      <div class="chart-wrap">
+        <div class="chart-loading" id="loadOut">Lade …</div>
+        <canvas id="chartOut"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span class="dot" style="background:var(--whirlpool)"></span>Whirlpool pro Monat (kWh)</div>
+      <div class="chart-wrap">
+        <div class="chart-loading" id="loadWp">Lade …</div>
+        <canvas id="chartWp"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-card-head">
+      <div class="table-card-title">Monatswerte</div>
+      <button class="btn btn-ghost" onclick="exportCsv()">CSV herunterladen</button>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table" id="dataTable">
+        <thead>
+          <tr><th>Jahr</th><th>Monat</th><th class="col-in">Bezug</th><th class="col-out">Einspeisung</th><th class="col-wp">Whirlpool</th></tr>
+        </thead>
+        <tbody id="dataTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footnote" id="lastUpdateLine">–</div>
+  <div class="footnote">Whirlpool hat keine Netzwerkanbindung (Eltako-Zähler) – bitte 1×/Monat per<br>
+    <code>set &lt;Whirlpool-Device&gt; &lt;Reading&gt; &lt;kWh&gt;</code> in FHEM eintragen.</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+let fhemUrl      = localStorage.getItem('fhemUrl_sd')      || '/fhem';
+let dbLogName    = localStorage.getItem('dbLogName_sd')    || 'DBLOG';
+let ksemDevice    = localStorage.getItem('ksemDevice_sd')    || 'KSEM_Smartmeter';
+let wpDevice     = localStorage.getItem('wpDevice_sd')      || 'Whirlpool_Zaehler';
+let wpReading    = localStorage.getItem('wpReading_sd')     || 'Zaehlerstand';
+let sinceDate    = localStorage.getItem('sinceDate_sd')     || '2020-01-01';
+let csrfToken    = '';
+let charts       = {};
+let monthlyRows  = []; // {year, month, bezug, einspeisung, whirlpool}
+
+document.getElementById('fhemUrlInput').value   = fhemUrl;
+document.getElementById('dblogInput').value     = dbLogName;
+document.getElementById('ksemInput').value      = ksemDevice;
+document.getElementById('wpDeviceInput').value  = wpDevice;
+document.getElementById('wpReadingInput').value = wpReading;
+document.getElementById('sinceInput').value     = sinceDate;
+
+function toggleSettings() {
+  const p = document.getElementById('settingsPanel');
+  p.classList.toggle('open');
+  document.getElementById('settingsBtn').classList.toggle('active', p.classList.contains('open'));
+}
+
+function saveSettings() {
+  fhemUrl   = document.getElementById('fhemUrlInput').value.trim()   || '/fhem';
+  dbLogName = document.getElementById('dblogInput').value.trim()     || 'DBLOG';
+  ksemDevice = document.getElementById('ksemInput').value.trim()      || 'KSEM_Smartmeter';
+  wpDevice  = document.getElementById('wpDeviceInput').value.trim()  || 'Whirlpool_Zaehler';
+  wpReading = document.getElementById('wpReadingInput').value.trim() || 'Zaehlerstand';
+  sinceDate = document.getElementById('sinceInput').value.trim()     || '2020-01-01';
+  localStorage.setItem('fhemUrl_sd',   fhemUrl);
+  localStorage.setItem('dbLogName_sd', dbLogName);
+  localStorage.setItem('ksemDevice_sd', ksemDevice);
+  localStorage.setItem('wpDevice_sd',  wpDevice);
+  localStorage.setItem('wpReading_sd', wpReading);
+  localStorage.setItem('sinceDate_sd', sinceDate);
+}
+
+/* ═══════════════════════════════════════════
+   FHEM API
+═══════════════════════════════════════════ */
+function csrfParam() { return csrfToken ? `&fwcsrf=${csrfToken}` : ''; }
+
+async function fetchCsrf() {
+  try {
+    const res = await fetch(`${fhemUrl}?XHR=1`, { mode:'cors' });
+    const t   = res.headers.get('X-FHEM-csrfToken');
+    if (t) csrfToken = t;
+  } catch(_) {}
+}
+
+async function fhemJsonList(device) {
+  const res  = await fetch(
+    `${fhemUrl}?cmd=jsonlist2+${encodeURIComponent(device)}&XHR=1${csrfParam()}`,
+    { mode:'cors' }
+  );
+  const json = await res.json();
+  return json?.Results?.[0]?.Readings ?? null;
+}
+
+function localDateStr(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+async function fetchDbLogSeries(device, reading) {
+  const from = `${sinceDate}_00:00:00`;
+  const to   = localDateStr(new Date());
+  const cmd  = `get ${dbLogName} - - ${from} ${to} ${device}:${reading}`;
+  try {
+    const res  = await fetch(`${fhemUrl}?cmd=${encodeURIComponent(cmd)}&XHR=1${csrfParam()}`, { mode:'cors' });
+    const text = await res.text();
+    return text.trim().split('\n').filter(l => l.trim()).map(line => {
+      const parts = line.trim().split(/\s+/);
+      return { x: new Date(parts[0].replace('_', 'T')), y: parseFloat(parts[1]) };
+    }).filter(p => !isNaN(p.y)).sort((a,b) => a.x - b.x);
+  } catch(_) { return []; }
+}
+
+/* ═══════════════════════════════════════════
+   MONTHLY AGGREGATION
+   Cumulative meter-reading series -> consecutive deltas.
+   A snapshot timestamped in month M represents the closing
+   reading of month M-1 (mirrors the old "Zaehlerstand" ->
+   "Verbrauch" logic from the spreadsheet).
+═══════════════════════════════════════════ */
+function toMonthlyDeltas(rows) {
+  const out = {};
+  for (let i = 1; i < rows.length; i++) {
+    const delta = rows[i].y - rows[i-1].y;
+    const d = new Date(rows[i].x);
+    d.setMonth(d.getMonth() - 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    out[key] = delta;
+  }
+  return out;
+}
+
+function buildTable(inMap, outMap, wpMap) {
+  const keys = new Set([...Object.keys(inMap), ...Object.keys(outMap), ...Object.keys(wpMap)]);
+  const rows = [...keys].sort().map(key => {
+    const [year, month] = key.split('-').map(Number);
+    return { key, year, month, bezug: inMap[key], einspeisung: outMap[key], whirlpool: wpMap[key] };
+  });
+  return rows;
+}
+
+/* ═══════════════════════════════════════════
+   COLOR — sequential shade per metric hue, one step per year
+═══════════════════════════════════════════ */
+function hexToHsl(hex) {
+  let r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+  const max = Math.max(r,g,b), min = Math.min(r,g,b);
+  let h, s, l = (max+min)/2;
+  if (max === min) { h = s = 0; }
+  else {
+    const d = max - min;
+    s = l > 0.5 ? d/(2-max-min) : d/(max+min);
+    switch (max) {
+      case r: h = (g-b)/d + (g < b ? 6 : 0); break;
+      case g: h = (b-r)/d + 2; break;
+      default: h = (r-g)/d + 4;
+    }
+    h /= 6;
+  }
+  return [h*360, s*100, l*100];
+}
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const c = (1 - Math.abs(2*l-1)) * s, x = c * (1 - Math.abs((h/60) % 2 - 1)), m = l - c/2;
+  let r,g,b;
+  if (h < 60)       [r,g,b] = [c,x,0];
+  else if (h < 120) [r,g,b] = [x,c,0];
+  else if (h < 180) [r,g,b] = [0,c,x];
+  else if (h < 240) [r,g,b] = [0,x,c];
+  else if (h < 300) [r,g,b] = [x,0,c];
+  else              [r,g,b] = [c,0,x];
+  const toHex = v => Math.round((v+m)*255).toString(16).padStart(2,'0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+function yearShades(baseHex, years) {
+  const [h, s, lBase] = hexToHsl(baseHex);
+  const n = years.length;
+  const maxL = 82;
+  const map = {};
+  years.forEach((y, i) => {
+    const l = n <= 1 ? lBase : maxL - (maxL - lBase) * (i / (n - 1));
+    map[y] = hslToHex(h, s, l);
+  });
+  return map;
+}
+
+/* ═══════════════════════════════════════════
+   CHARTS
+═══════════════════════════════════════════ */
+const MONTH_LABELS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+
+function makeMonthlyChart(canvasId, rows, valueKey, baseColor) {
+  const ctx = document.getElementById(canvasId);
+  if (charts[canvasId]) { charts[canvasId].destroy(); delete charts[canvasId]; }
+
+  const years = [...new Set(rows.map(r => r.year))].sort();
+  const shades = yearShades(baseColor, years);
+
+  const datasets = years.map(year => ({
+    label: String(year),
+    data: MONTH_LABELS.map((_, i) => {
+      const row = rows.find(r => r.year === year && r.month === i+1);
+      return row && row[valueKey] != null ? +row[valueKey].toFixed(1) : null;
+    }),
+    backgroundColor: shades[year],
+    borderRadius: 4,
+    borderSkipped: false,
+    maxBarThickness: 18,
+  }));
+
+  charts[canvasId] = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: MONTH_LABELS, datasets },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:{ duration:500 },
+      plugins:{
+        legend:{ position:'bottom', labels:{ color:'rgba(230,240,250,.55)', font:{family:"'DM Sans',sans-serif",size:10}, boxWidth:14, padding:10, usePointStyle:true, pointStyle:'rectRounded' } },
+        tooltip:{ backgroundColor:'rgba(2,6,9,.94)', borderColor:'rgba(245,196,0,.2)', borderWidth:1, titleColor:'rgba(230,240,250,.55)', bodyColor:'rgba(230,240,250,.88)', padding:10, cornerRadius:10,
+          callbacks:{ label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y ?? '–'} kWh` } },
+      },
+      scales:{
+        x:{ grid:{ color:'rgba(255,255,255,.055)' }, ticks:{ color:'rgba(230,240,250,.32)', font:{family:"'DM Sans',sans-serif",size:10} }, border:{ color:'rgba(245,196,0,.1)' } },
+        y:{ grid:{ color:'rgba(255,255,255,.055)' }, ticks:{ color:'rgba(230,240,250,.32)', font:{family:"'DM Sans',sans-serif",size:10} }, border:{ color:'rgba(245,196,0,.1)' }, title:{ display:true, text:'kWh', color:'rgba(230,240,250,.32)', font:{family:"'DM Sans',sans-serif",size:10} } },
+      },
+    }
+  });
+}
+
+/* ═══════════════════════════════════════════
+   TABLE
+═══════════════════════════════════════════ */
+function fmt(v) { return v == null ? '–' : v.toLocaleString('de-DE', { maximumFractionDigits: 1 }); }
+
+function renderTable(rows) {
+  const body = document.getElementById('dataTableBody');
+  const sorted = [...rows].sort((a,b) => b.key.localeCompare(a.key)); // newest first
+  body.innerHTML = sorted.map(r => `
+    <tr>
+      <td>${r.year}</td>
+      <td>${MONTH_LABELS[r.month-1]}</td>
+      <td class="col-in">${fmt(r.bezug)}</td>
+      <td class="col-out">${fmt(r.einspeisung)}</td>
+      <td class="col-wp">${fmt(r.whirlpool)}</td>
+    </tr>`).join('');
+}
+
+/* ═══════════════════════════════════════════
+   CSV EXPORT
+═══════════════════════════════════════════ */
+function exportCsv() {
+  const sorted = [...monthlyRows].sort((a,b) => b.key.localeCompare(a.key));
+  const numDe = v => v == null ? '' : v.toFixed(2).replace('.', ',');
+  let csv = 'Jahr;Monat;Bezug (kWh);Einspeisung (kWh);Whirlpool (kWh)\r\n';
+  sorted.forEach(r => {
+    csv += `${r.year};${MONTH_LABELS[r.month-1]};${numDe(r.bezug)};${numDe(r.einspeisung)};${numDe(r.whirlpool)}\r\n`;
+  });
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `Stromverbrauch_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ═══════════════════════════════════════════
+   LIVE STATUS STRIP
+═══════════════════════════════════════════ */
+async function loadLiveStatus() {
+  const row = document.getElementById('statusRow');
+  try {
+    const r = await fhemJsonList(ksemDevice);
+    if (!r) throw new Error('empty');
+    const pin  = parseFloat(r.Power_Import?.Value ?? 'NaN');
+    const pout = parseFloat(r.Power_Export?.Value ?? 'NaN');
+    row.innerHTML = `
+      <span class="status-chip chip-in"><span class="status-dot" style="background:var(--grid-in)"></span>Bezug ${isNaN(pin)?'–':pin.toFixed(0)+' W'}</span>
+      <span class="status-chip chip-out"><span class="status-dot" style="background:var(--grid-out)"></span>Einspeisung ${isNaN(pout)?'–':pout.toFixed(0)+' W'}</span>`;
+  } catch(_) {
+    row.innerHTML = `<span class="status-chip chip-err"><span class="status-dot" style="background:var(--danger)"></span>KSEM nicht erreichbar</span>`;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   BOOT / LOAD ALL
+═══════════════════════════════════════════ */
+async function loadAll() {
+  ['loadIn','loadOut','loadWp'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+
+  await fetchCsrf();
+  loadLiveStatus();
+
+  const [inRows, outRows, wpRows] = await Promise.all([
+    fetchDbLogSeries(ksemDevice, 'Energy_Import_MonthEnd'),
+    fetchDbLogSeries(ksemDevice, 'Energy_Export_MonthEnd'),
+    fetchDbLogSeries(wpDevice, wpReading),
+  ]);
+
+  const inMap  = toMonthlyDeltas(inRows);
+  const outMap = toMonthlyDeltas(outRows);
+  const wpMap  = toMonthlyDeltas(wpRows);
+
+  monthlyRows = buildTable(inMap, outMap, wpMap);
+
+  ['loadIn','loadOut','loadWp'].forEach(id => document.getElementById(id).classList.add('hidden'));
+
+  makeMonthlyChart('chartIn',  monthlyRows, 'bezug',       getCssVar('--grid-in'));
+  makeMonthlyChart('chartOut', monthlyRows, 'einspeisung', getCssVar('--grid-out'));
+  makeMonthlyChart('chartWp',  monthlyRows, 'whirlpool',   getCssVar('--whirlpool'));
+  renderTable(monthlyRows);
+
+  const now = new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+  document.getElementById('lastUpdateLine').textContent = 'Stand: ' + now;
+}
+
+function getCssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+loadAll();
+</script>
+</body>
+</html>
